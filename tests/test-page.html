@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Translation Test Page</title></head>
+<body>
+  <h1>Main Heading</h1>
+  <p>This is a simple paragraph with some text that should be translated.</p>
+  <p>This paragraph has <b>bold text</b> and <em>italic text</em> mixed in.</p>
+
+  <h2>A List</h2>
+  <ul>
+    <li>First item in the list</li>
+    <li>Second item with a <a href="https://example.com">link</a></li>
+    <li>Third item</li>
+  </ul>
+
+  <h2>Code Block (should be skipped)</h2>
+  <pre><code>const x = 42;
+console.log("hello world");</code></pre>
+
+  <h2>Form Elements (should be skipped)</h2>
+  <input type="text" placeholder="Type here">
+  <textarea>Some textarea content</textarea>
+
+  <h2>Already Chinese (should be skipped)</h2>
+  <p>这段文字已经是中文了，不需要翻译。</p>
+
+  <h2>Mixed Content</h2>
+  <p>Visit <a href="https://google.com">Google</a> for more information about the product launch on January 15th.</p>
+
+  <table>
+    <tr><td>Row 1, Cell 1</td><td>Row 1, Cell 2</td></tr>
+    <tr><td>Row 2, Cell 1</td><td>Row 2, Cell 2</td></tr>
+  </table>
+</body>
+</html>
