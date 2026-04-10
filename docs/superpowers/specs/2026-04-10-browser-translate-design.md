@@ -34,7 +34,7 @@ browser-translate/
 
 ## Translation Flow
 
-1. User clicks extension icon → triggers content script on current tab
+1. User clicks extension icon → service worker sends message to content script on current tab
 2. Content script walks the DOM using `TreeWalker`, collecting text nodes
 3. Text nodes are grouped into translation units by block-level ancestor
 4. Translation units are batched into chunks of ~2000 characters
