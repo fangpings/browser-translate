@@ -164,16 +164,48 @@ function translateChunk(text) {
   });
 }
 
+function createBadge() {
+  let badge = document.getElementById("browser-translate-badge");
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.id = "browser-translate-badge";
+    document.body.appendChild(badge);
+  }
+  badge.className = "";
+  badge.style.opacity = "1";
+  return badge;
+}
+
+function removeBadge() {
+  const badge = document.getElementById("browser-translate-badge");
+  if (badge) badge.remove();
+}
+
 function showProgress(completed, total) {
-  console.log(`Browser Translate: ${completed}/${total}`);
+  const badge = createBadge();
+  const dots = Array.from({ length: total }, (_, i) => {
+    const cls = i < completed ? "bt-dot filled" : "bt-dot";
+    return `<span class="${cls}"></span>`;
+  }).join("");
+
+  badge.innerHTML = `翻译中 ${completed}/${total} <span class="bt-progress-dots">${dots}</span>`;
 }
 
 function showError(message) {
-  console.error(`Browser Translate: ${message}`);
+  const badge = createBadge();
+  badge.className = "error";
+  badge.textContent = message;
+  setTimeout(removeBadge, 5000);
 }
 
 function showDone() {
-  console.log("Browser Translate: done");
+  const badge = document.getElementById("browser-translate-badge");
+  if (!badge) return;
+  badge.innerHTML = "翻译完成 ✓";
+  setTimeout(() => {
+    badge.classList.add("fade-out");
+    setTimeout(removeBadge, 500);
+  }, 2000);
 }
 
 let isTranslating = false;

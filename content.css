@@ -1,1 +1,43 @@
-/* content.css — Floating progress badge styles (Task 5) */
+#browser-translate-badge {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 2147483647;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  color: #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+#browser-translate-badge.fade-out {
+  opacity: 0;
+}
+
+#browser-translate-badge .bt-progress-dots {
+  display: inline-block;
+  margin-left: 8px;
+}
+
+#browser-translate-badge .bt-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 3px;
+  background: #334155;
+}
+
+#browser-translate-badge .bt-dot.filled {
+  background: #60a5fa;
+}
+
+#browser-translate-badge.error {
+  border-color: #dc2626;
+  color: #fca5a5;
+}
