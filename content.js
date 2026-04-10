@@ -113,15 +113,120 @@ function formatChunk(chunk) {
   return chunk.map((entry) => `[${entry.index}] ${entry.unit.text}`).join("\n");
 }
 
+function parseTranslation(responseText) {
+  const translations = new Map(); // index -> translated text
+  const lines = responseText.split("\n");
+
+  for (const line of lines) {
+    const match = line.match(/^\[(\d+)\]\s*(.+)$/);
+    if (match) {
+      translations.set(parseInt(match[1], 10), match[2].trim());
+    }
+  }
+
+  return translations;
+}
+
+function applyTranslations(chunk, translations) {
+  for (const entry of chunk) {
+    const translated = translations.get(entry.index);
+    if (!translated) continue;
+
+    const nodes = entry.unit.nodes;
+    if (nodes.length === 1) {
+      // Simple case: one text node per unit
+      nodes[0].textContent = translated;
+    } else {
+      // Multiple text nodes share one translation.
+      // Put the full translation in the first node, clear the rest.
+      nodes[0].textContent = translated;
+      for (let i = 1; i < nodes.length; i++) {
+        nodes[i].textContent = "";
+      }
+    }
+  }
+}
+
+function translateChunk(text) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { action: "translateChunk", text },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else if (response.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve(response.result);
+        }
+      }
+    );
+  });
+}
+
+function showProgress(completed, total) {
+  console.log(`Browser Translate: ${completed}/${total}`);
+}
+
+function showError(message) {
+  console.error(`Browser Translate: ${message}`);
+}
+
+function showDone() {
+  console.log("Browser Translate: done");
+}
+
+let isTranslating = false;
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === "translate") {
-    const nodes = collectTextNodes();
-    console.log("Text nodes found:", nodes.length);
-    const units = groupByBlock(nodes);
-    console.log("Translation units:", units.length);
-    units.forEach((u, i) => console.log(`  Unit ${i}: "${u.text.substring(0, 60)}..."`));
-    const chunks = buildChunks(units);
-    console.log("Chunks:", chunks.length);
-    chunks.forEach((c, i) => console.log(`  Chunk ${i}:\n${formatChunk(c)}`));
+  if (message.action === "translate" && !isTranslating) {
+    translatePage();
   }
 });
+
+async function translatePage() {
+  isTranslating = true;
+
+  const nodes = collectTextNodes();
+  if (nodes.length === 0) {
+    isTranslating = false;
+    return;
+  }
+
+  const units = groupByBlock(nodes);
+  const chunks = buildChunks(units);
+  const totalChunks = chunks.length;
+  let completed = 0;
+
+  showProgress(0, totalChunks);
+
+  for (const chunk of chunks) {
+    const formatted = formatChunk(chunk);
+    try {
+      const responseText = await translateChunk(formatted);
+      const translations = parseTranslation(responseText);
+      applyTranslations(chunk, translations);
+    } catch (err) {
+      console.error("Browser Translate: chunk failed:", err.message);
+      // Skip failed chunk — original text preserved
+      if (err.message.includes("Failed to fetch") || err.message.includes("NetworkError")) {
+        showError("LM Studio not running");
+        chrome.runtime.sendMessage({ action: "updateBadge", state: "error" });
+        isTranslating = false;
+        return;
+      }
+    }
+
+    completed++;
+    showProgress(completed, totalChunks);
+    chrome.runtime.sendMessage({
+      action: "updateBadge",
+      state: "progress",
+      text: `${completed}/${totalChunks}`,
+    });
+  }
+
+  chrome.runtime.sendMessage({ action: "updateBadge", state: "done" });
+  showDone();
+  isTranslating = false;
+}
