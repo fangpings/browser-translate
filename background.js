@@ -16,11 +16,23 @@ Input: [1] Hello world
 Output: [1] 你好世界`;
 
 chrome.action.onClicked.addListener(async (tab) => {
+  // Skip restricted URLs where content scripts cannot run
+  if (!tab.url || tab.url.startsWith("chrome://") || tab.url.startsWith("chrome-extension://")
+      || tab.url.startsWith("about:") || tab.url.startsWith("chrome-web-store://")) {
+    return;
+  }
+
   // Set icon to blue "translating" state
   chrome.action.setBadgeBackgroundColor({ color: "#1e40af", tabId: tab.id });
   chrome.action.setBadgeText({ text: "...", tabId: tab.id });
 
-  chrome.tabs.sendMessage(tab.id, { action: "translate" });
+  try {
+    await chrome.tabs.sendMessage(tab.id, { action: "translate" });
+  } catch (err) {
+    chrome.action.setBadgeBackgroundColor({ color: "#dc2626", tabId: tab.id });
+    chrome.action.setBadgeText({ text: "!", tabId: tab.id });
+    setTimeout(() => chrome.action.setBadgeText({ text: "", tabId: tab.id }), 3000);
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -32,6 +44,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === "updateBadge") {
+    if (!sender.tab) return;
     const tabId = sender.tab.id;
     if (message.state === "progress") {
       chrome.action.setBadgeBackgroundColor({ color: "#1e40af", tabId });

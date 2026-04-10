@@ -154,10 +154,12 @@ function translateChunk(text) {
       (response) => {
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
-        } else if (response.error) {
+        } else if (response && response.error) {
           reject(new Error(response.error));
-        } else {
+        } else if (response && response.result !== undefined) {
           resolve(response.result);
+        } else {
+          reject(new Error("Empty response from service worker"));
         }
       }
     );
@@ -219,46 +221,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 async function translatePage() {
   isTranslating = true;
 
-  const nodes = collectTextNodes();
-  if (nodes.length === 0) {
-    isTranslating = false;
-    return;
-  }
-
-  const units = groupByBlock(nodes);
-  const chunks = buildChunks(units);
-  const totalChunks = chunks.length;
-  let completed = 0;
-
-  showProgress(0, totalChunks);
-
-  for (const chunk of chunks) {
-    const formatted = formatChunk(chunk);
-    try {
-      const responseText = await translateChunk(formatted);
-      const translations = parseTranslation(responseText);
-      applyTranslations(chunk, translations);
-    } catch (err) {
-      console.error("Browser Translate: chunk failed:", err.message);
-      // Skip failed chunk — original text preserved
-      if (err.message.includes("Failed to fetch") || err.message.includes("NetworkError")) {
-        showError("LM Studio not running");
-        chrome.runtime.sendMessage({ action: "updateBadge", state: "error" });
-        isTranslating = false;
-        return;
-      }
+  try {
+    const nodes = collectTextNodes();
+    if (nodes.length === 0) {
+      return;
     }
 
-    completed++;
-    showProgress(completed, totalChunks);
-    chrome.runtime.sendMessage({
-      action: "updateBadge",
-      state: "progress",
-      text: `${completed}/${totalChunks}`,
-    });
-  }
+    const units = groupByBlock(nodes);
+    const chunks = buildChunks(units);
+    const totalChunks = chunks.length;
+    let completed = 0;
 
-  chrome.runtime.sendMessage({ action: "updateBadge", state: "done" });
-  showDone();
-  isTranslating = false;
+    showProgress(0, totalChunks);
+
+    for (const chunk of chunks) {
+      const formatted = formatChunk(chunk);
+      try {
+        const responseText = await translateChunk(formatted);
+        const translations = parseTranslation(responseText);
+        applyTranslations(chunk, translations);
+      } catch (err) {
+        console.error("Browser Translate: chunk failed:", err.message);
+        // Skip failed chunk — original text preserved
+        if (err.message.includes("Failed to fetch") || err.message.includes("NetworkError")) {
+          showError("LM Studio not running");
+          chrome.runtime.sendMessage({ action: "updateBadge", state: "error" });
+          return;
+        }
+      }
+
+      completed++;
+      showProgress(completed, totalChunks);
+      chrome.runtime.sendMessage({
+        action: "updateBadge",
+        state: "progress",
+        text: `${completed}/${totalChunks}`,
+      });
+    }
+
+    chrome.runtime.sendMessage({ action: "updateBadge", state: "done" });
+    showDone();
+  } catch (err) {
+    console.error("Browser Translate: unexpected error:", err);
+    showError("Translation failed");
+    chrome.runtime.sendMessage({ action: "updateBadge", state: "error" });
+  } finally {
+    isTranslating = false;
+  }
 }
